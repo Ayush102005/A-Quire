@@ -29,25 +29,6 @@ function ThemeToggle() {
   );
 }
 
-function getTopicIdForModule(moduleTitle = '', courseTitle = '') {
-  const text = `${moduleTitle} ${courseTitle}`.toLowerCase();
-  if (/array|string|sliding|two.?pointer/i.test(text)) return 6;
-  if (/linked.?list|floyd|cycle/i.test(text)) return 7;
-  if (/tree|graph|bfs|dfs|binary/i.test(text)) return 8;
-  if (/sort|search|quick.?sort|binary.?search/i.test(text)) return 9;
-  if (/python|fundament/i.test(text)) return 10;
-  if (/numpy|pandas/i.test(text)) return 11;
-  if (/machine.?learn|supervised|regression|classif/i.test(text)) return 12;
-  if (/neural|deep.?learn/i.test(text)) return 13;
-  if (/intro.*cs|computer.?science/i.test(text)) return 14;
-  if (/newton|force|motion|law/i.test(text)) return 3;
-  if (/work|energy|power/i.test(text)) return 4;
-  if (/thermo|heat|entropy|calorimetry/i.test(text)) return 5;
-  if (/kinematic|velocity|accelerat|displacement/i.test(text)) return 1;
-  if (/dsa|data.?struct|algorithm/i.test(text)) return 6;
-  return 1;
-}
-
 export default function CourseDetail() {
   const navigate = useNavigate();
   const [course, setCourse] = useState(null);
@@ -262,7 +243,7 @@ export default function CourseDetail() {
                             </div>
                             <div className="shrink-0 flex items-center justify-end gap-2 sm:w-44">
                               <Link
-                                to={`/adaptive-quiz?topic=${getTopicIdForModule(mod.title, course?.title)}&course=${course.id}&lesson=${lesson.id}`}
+                                to={`/adaptive-quiz?module=${mod.id}&course=${course.id}&lesson=${lesson.id}`}
                                 onClick={(e) => e.stopPropagation()}
                                 className="text-[10px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200 px-2 py-1 rounded hover:bg-teal-100 transition-colors flex items-center gap-1"
                               >

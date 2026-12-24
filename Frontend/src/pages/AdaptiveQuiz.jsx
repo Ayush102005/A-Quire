@@ -312,10 +312,19 @@ export default function AdaptiveQuiz() {
           <div className="w-20 h-20 rounded-full bg-teal-50 border-4 border-teal-100 flex items-center justify-center mx-auto mb-6">
             <Sparkles className="w-9 h-9 text-teal-600" />
           </div>
-          <h2 className="text-2xl font-bold text-stone-900 mb-2">Session Complete!</h2>
-          <p className={`text-stone-500 ${isExamMode ? 'mb-4' : 'mb-8'}`}>The Adaptive Engine has successfully measured your ability.</p>
+          {questionCount === 0 ? (
+            <>
+              <h2 className="text-2xl font-bold text-stone-900 mb-2">No questions yet</h2>
+              <p className="text-stone-500 mb-8">There are no questions for this topic yet. Try the Chapter Quiz on the course page.</p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-2xl font-bold text-stone-900 mb-2">Session Complete!</h2>
+              <p className={`text-stone-500 ${isExamMode ? 'mb-4' : 'mb-8'}`}>The Adaptive Engine has successfully measured your ability.</p>
+            </>
+          )}
           
-          {isExamMode && (
+          {isExamMode && questionCount > 0 && (
             <div className="mb-8 p-4 bg-teal-50 border border-teal-200 rounded-xl text-teal-800 text-sm text-left">
               <strong>Exam Mode Completed</strong><br />
               Your final score is {Math.round(marks * 100) / 100} / {totalMarks}. All explanations and feedback would be reviewed here.
