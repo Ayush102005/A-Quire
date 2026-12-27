@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Home, BookOpen, Video, BrainCircuit, LineChart, Bell, User, Settings,
-  Menu, X, ChevronRight, Zap, Clock, Target, TrendingUp, TrendingDown,
+  Menu, X, ChevronRight, Zap, Clock, Target, TrendingDown,
   AlertTriangle, CheckCircle2, RotateCcw, Sparkles, ArrowUpRight, Sun, Moon,
 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
@@ -25,20 +25,9 @@ const BAR_COLORS = [
   'bg-sky-400', 'bg-rose-400', 'bg-indigo-400', 'bg-orange-400',
 ];
 
-// ── Mock data ─────────────────────────────────────────────────────────────
-const WEEKLY_HOURS = [
-  { day: 'Mon', hours: 1.5 }, { day: 'Tue', hours: 2.0 },
-  { day: 'Wed', hours: 0.5 }, { day: 'Thu', hours: 3.0 },
-  { day: 'Fri', hours: 2.5 }, { day: 'Sat', hours: 1.0 },
-  { day: 'Sun', hours: 1.8 },
-];
-const QUIZ_TREND = [62, 70, 68, 75, 80, 77, 85];
-
-const MAX_HOURS = Math.max(...WEEKLY_HOURS.map(d => d.hours));
-
 import StudentSidebar from '../components/StudentSidebar';
 // ── Stat card ─────────────────────────────────────────────────────────────
-function StatCard({ icon: Icon, iconBg, iconColor, label, value, sub, trend }) {
+function StatCard({ icon: Icon, iconBg, iconColor, label, value, sub }) {
   return (
     <div className="premium-card rounded-2xl p-5 flex items-start gap-4 hover-lift">
       <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
@@ -49,35 +38,6 @@ function StatCard({ icon: Icon, iconBg, iconColor, label, value, sub, trend }) {
         <p className="text-2xl font-bold text-stone-900 leading-none">{value}</p>
         {sub && <p className="text-xs text-stone-400 mt-1">{sub}</p>}
       </div>
-      {trend && (
-        <span className={`text-xs font-semibold px-2 py-1 rounded-full flex items-center gap-0.5 shrink-0 ${trend > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-600 border border-red-100'}`}>
-          {trend > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}{Math.abs(trend)}%
-        </span>
-      )}
-    </div>
-  );
-}
-
-// ── Bar chart (weekly hours) ──────────────────────────────────────────────
-function WeeklyBarChart({ data, max }) {
-  return (
-    <div className="flex items-end gap-1.5 h-28 pt-2">
-      {data.map(({ day, hours }) => {
-        const pct = (hours / max) * 100;
-        const today = day === 'Thu'; // simulate
-        return (
-          <div key={day} className="flex flex-col items-center gap-1.5 flex-1">
-            <span className="text-[10px] text-stone-400 font-medium">{hours}h</span>
-            <div className="w-full flex items-end" style={{ height: '68px' }}>
-              <div
-                className={`w-full rounded-t-lg transition-all duration-500 ${today ? 'bg-teal-600' : 'bg-teal-200'}`}
-                style={{ height: `${pct}%` }}
-              />
-            </div>
-            <span className={`text-[10px] font-medium ${today ? 'text-teal-700' : 'text-stone-400'}`}>{day}</span>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -169,10 +129,7 @@ export default function ProgressAnalytics() {
     .flatMap(t => (t.history || []).map(h => ({ ...h, topic_id: t.topic_id })))
     .sort((a, b) => new Date(a.date) - new Date(b.date))
     .slice(-7);
-  const quizTrendData = recentSessions.length > 0
-    ? recentSessions.map(h => Math.round(((h.theta + 4) / 8) * 100))
-    : [62, 70, 68, 75, 80, 77, 85];
-  const trendLabel = recentSessions.length > 0 ? 'Based on recent assessments' : 'Last 7 quizzes';
+  const quizTrendData = recentSessions.map(h => Math.round(((h.theta + 4) / 8) * 100));
 
   // Recommended revision target: the topic with the lowest most-recent theta
   // (i.e. the topic the student is currently weakest in), derived from real
@@ -196,13 +153,15 @@ export default function ProgressAnalytics() {
   const totalLessonsInProgress = analyticsSummary?.total_lessons_in_progress ?? 0;
   const totalStruggleEvents = analyticsSummary?.struggle_events ?? 0;
 
-  // Derive strong/weak topics from misconceptions (error_type present = weak)
-  const weakTopics = misconceptions.slice(0, 5).map(m => ({
-    name: m.topic,
-    score: Math.max(20, Math.min(60, 50 - (misconceptions.filter(x => x.topic === m.topic).length * 5))),
-    course: m.topic,
-    feedback: m.feedback_provided,
-  }));
+  // Topics with the most recorded misconceptions, highest count first
+  const misconceptionCounts = misconceptions.reduce(
+    (counts, m) => counts.set(m.topic, (counts.get(m.topic) || 0) + 1),
+    new Map(),
+  );
+  const weakTopics = [...misconceptionCounts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
 
   // Course completion data from API (fall back to empty list)
   const courseCompletionList = courseProgressData
@@ -212,15 +171,6 @@ export default function ProgressAnalytics() {
         color: ['bg-teal-500', 'bg-violet-400', 'bg-emerald-500', 'bg-amber-400', 'bg-sky-400', 'bg-rose-400', 'bg-indigo-400', 'bg-orange-400'][i % 8],
       }))
     : [];
-
-  const mockSum = 12.3;
-  const scale = Number(totalHours) > 0 ? Number(totalHours) / mockSum : 0;
-  const scaledWeeklyHours = WEEKLY_HOURS.map(d => ({
-    day: d.day,
-    hours: Number((d.hours * scale).toFixed(1))
-  }));
-  const currentMaxHours = scale === 0 ? 3 : Math.max(...scaledWeeklyHours.map(d => d.hours));
-
 
   useEffect(() => {
     async function loadAnalytics() {
@@ -261,7 +211,7 @@ export default function ProgressAnalytics() {
             <button className="lg:hidden p-2 -ml-2 rounded-lg" style={{ color: 'var(--text-muted)' }} onClick={() => setMobileOpen(true)}><Menu className="w-5 h-5" /></button>
             <div className="hidden sm:block">
               <p className="text-base font-semibold" style={{ color: 'var(--text)' }}>Progress Analytics</p>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Fall 2026 · Week 4</p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>All-time results</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -294,9 +244,8 @@ export default function ProgressAnalytics() {
                   <div>
                     <h1 className="text-2xl font-semibold text-stone-900 tracking-tight">Your Progress</h1>
                     <p className="text-sm text-stone-500 mt-0.5">
-                      Good momentum this week —
-                      <span className="text-teal-700 font-semibold"> {analyticsSummary ? `${analyticsSummary.completed_lessons} lessons completed` : '3 of 4 courses'}</span>
-                      {analyticsSummary ? `, ${analyticsSummary.total_lessons_in_progress} in progress` : ' are on track'}.
+                      <span className="text-teal-700 font-semibold">{totalLessonsCompleted} lessons completed</span>
+                      {`, ${totalLessonsInProgress} in progress`}.
                     </p>
                   </div>
                   {weakestTopic ? (
@@ -312,43 +261,26 @@ export default function ProgressAnalytics() {
 
                 {/* ── Stat cards ── */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <StatCard icon={Clock}       iconBg="bg-teal-50"   iconColor="text-teal-600"   label="Study Time This Week" value={`${totalHours}h`}  sub={analyticsSummary ? `${Math.round(analyticsSummary.total_watched_seconds / 60)} minutes watched` : 'Weekly total'} trend={12} />
-                  <StatCard icon={Target}      iconBg="bg-violet-50" iconColor="text-violet-600" label="Avg Completion"        value={`${avgCompletion}%`}  sub={analyticsSummary ? 'Across all lessons' : 'Across 5 quizzes'}   trend={8}  />
-                  <StatCard icon={Zap}         iconBg="bg-amber-50"  iconColor="text-amber-600"  label="AI Interventions"     value={analyticsSummary ? `${totalStruggleEvents}` : '14'}             sub="Struggle events"          trend={-3} />
-                  <StatCard icon={Sparkles}    iconBg="bg-emerald-50"iconColor="text-emerald-600"label="Avg Confidence"       value={analyticsSummary ? `${analyticsSummary.avg_confidence_score}/4` : '3.2/4'}        sub="Overall assessment"       trend={15} />
+                  <StatCard icon={Clock}       iconBg="bg-teal-50"   iconColor="text-teal-600"   label="Total Video Progress" value={`${totalHours}h`}  sub="Across all lessons" />
+                  <StatCard icon={Target}      iconBg="bg-violet-50" iconColor="text-violet-600" label="Avg Completion"        value={`${avgCompletion}%`}  sub="Across all lessons" />
+                  <StatCard icon={Zap}         iconBg="bg-amber-50"  iconColor="text-amber-600"  label="AI Interventions"     value={`${totalStruggleEvents}`} sub="Struggle events" />
+                  <StatCard icon={Sparkles}    iconBg="bg-emerald-50"iconColor="text-emerald-600"label="Avg Confidence"       value={analyticsSummary?.avg_confidence_score ? `${analyticsSummary.avg_confidence_score}/4` : '–'} sub="From quiz answers" />
                 </div>
 
-                {/* ── Charts row ── */}
-                <div className="grid lg:grid-cols-2 gap-6">
-
-                  {/* Weekly study bar chart */}
-                  <div className="premium-card rounded-2xl p-5 sm:p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h2 className="text-sm font-semibold text-stone-900 flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-gradient-to-b from-teal-400 to-teal-600 inline-block" />Weekly Study Time</h2>
-                        <p className="text-xs text-stone-400 mt-0.5">Hours per day this week</p>
+                {/* ── Ability trend ── */}
+                <div className="premium-card rounded-2xl p-5 sm:p-6">
+                  <h2 className="text-sm font-semibold text-stone-900 flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-gradient-to-b from-violet-400 to-violet-600 inline-block" />Ability Trend (θ)</h2>
+                  {quizTrendData.length > 1 ? (
+                    <>
+                      <p className="text-xs text-stone-400 mt-0.5 mb-1">Your last {quizTrendData.length} quiz sessions, shown on a 0–100% scale</p>
+                      <Sparkline data={quizTrendData} />
+                      <div className="flex justify-between text-[10px] text-stone-400 mt-1">
+                        {quizTrendData.map((v, i) => <span key={i}>{v}%</span>)}
                       </div>
-                      <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2.5 py-1 rounded-full">{totalHours}h total</span>
-                    </div>
-                    <WeeklyBarChart data={scaledWeeklyHours} max={currentMaxHours} />
-                  </div>
-
-                  {/* Quiz score sparkline */}
-                  <div className="premium-card rounded-2xl p-5 sm:p-6">
-                    <div className="flex items-center justify-between mb-1">
-                      <div>
-                        <h2 className="text-sm font-semibold text-stone-900 flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-gradient-to-b from-violet-400 to-violet-600 inline-block" />Ability Trend (θ)</h2>
-                        <p className="text-xs text-stone-400 mt-0.5">{trendLabel}</p>
-                      </div>
-                      <span className="flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
-                        <TrendingUp className="w-3.5 h-3.5" />Active
-                      </span>
-                    </div>
-                    <Sparkline data={quizTrendData} />
-                    <div className="flex justify-between text-[10px] text-stone-400 mt-1">
-                      {quizTrendData.map((v, i) => <span key={i}>{v}%</span>)}
-                    </div>
-                  </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-stone-400 mt-2">Complete at least two quizzes to see your trend.</p>
+                  )}
                 </div>
 
                 {/* ── Course progress ── */}
@@ -379,13 +311,12 @@ export default function ProgressAnalytics() {
                       <h2 className="text-sm font-semibold text-stone-900">Needs Attention</h2>
                     </div>
                     <div className="space-y-3">
-                      {weakTopics.length > 0 ? weakTopics.map(({ name, score, course }) => (
+                      {weakTopics.length > 0 ? weakTopics.map(({ name, count }) => (
                         <div key={name} className="flex items-center gap-3">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-stone-800 truncate">{name}</p>
-                            <p className="text-xs text-stone-400">{course}</p>
-                          </div>
-                          <ScoreBar score={score} color="bg-amber-400" />
+                          <p className="flex-1 min-w-0 text-sm font-medium text-stone-800 truncate">{name}</p>
+                          <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-full shrink-0">
+                            {count} {count === 1 ? 'misconception' : 'misconceptions'}
+                          </span>
                         </div>
                       )) : (
                         <p className="text-xs text-stone-400">No problem areas detected yet — keep going!</p>
