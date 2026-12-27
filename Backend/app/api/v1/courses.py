@@ -109,7 +109,7 @@ async def _load_course(db: AsyncSession, course_id: int, with_content: bool = Fa
         result = await db.execute(
             select(Course)
             .options(
-                selectinload(Course.modules).selectinload(Module.lessons),
+                selectinload(Course.modules).selectinload(Module.lessons).defer(Lesson.transcript),
                 selectinload(Course.instructor)
             )
             .where(Course.id == course_id)
@@ -145,7 +145,7 @@ async def my_courses(
     result = await db.execute(
         select(Course)
         .options(
-            selectinload(Course.modules).selectinload(Module.lessons),
+            selectinload(Course.modules).selectinload(Module.lessons).defer(Lesson.transcript),
             selectinload(Course.instructor)
         )
         .where(Course.instructor_id == current_user.id)

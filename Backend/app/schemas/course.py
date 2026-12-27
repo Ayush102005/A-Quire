@@ -145,13 +145,43 @@ class ModuleUpdate(BaseModel):
     order: int | None = Field(None, ge=1)
 
 
+class LessonSummary(BaseModel):
+    """A lesson as listed inside a course or module: everything except the
+    transcript. Transcripts are about 3 MB each, and listing pages never show
+    them (the lesson player loads its own from /content/lessons/{id}), so
+    sending them made the course page download 12 MB and take seconds."""
+    id: int
+    module_id: int
+    title: str
+    video_url: str | None
+    description: str | None
+    order: int
+    duration_seconds: int
+    lesson_type: str
+    problem_id: str | None
+    category: str | None = None
+    difficulty: str | None = None
+    topic: str | None = None
+    problem_statement: str | None = None
+    examples: str | None = None
+    constraints: str | None = None
+    approaches: str | None = None
+    code_solutions: str | None = None
+    complexity_time: str | None = None
+    complexity_space: str | None = None
+    external_links: str | None = None
+    pdf_filename: str | None = None
+    notes_content: str | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ModuleResponse(BaseModel):
     id: int
     course_id: int
     title: str
     description: str | None
     order: int
-    lessons: list[LessonResponse] = []
+    lessons: list[LessonSummary] = []
     model_config = ConfigDict(from_attributes=True)
 
 
