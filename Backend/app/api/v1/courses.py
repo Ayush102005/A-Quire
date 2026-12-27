@@ -416,7 +416,15 @@ async def get_translated_transcript(
     live_transcript = None
     if lesson.video_url:
         try:
-            live_transcript = fetch_youtube_transcript(lesson.video_url, target_lang=lang)
+            # fetch_youtube_transcript is blocking and, when YouTube blocks the
+            # server's IP, retries through the proxy pool for ~45 s. Run it in a
+            # worker thread so it can't freeze every other request, and give up
+            # after 10 s.
+            import asyncio
+            live_transcript = await asyncio.wait_for(
+                asyncio.to_thread(fetch_youtube_transcript, lesson.video_url, target_lang=lang),
+                timeout=10,
+            )
         except Exception as exc:
             _logger.warning(
                 "Live YouTube transcript fetch failed for lesson %s lang=%s: %s — falling back to DB cache",
