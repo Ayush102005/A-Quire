@@ -2,15 +2,17 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   Home, BookOpen, Video, BrainCircuit, LineChart, Bell, User, Settings,
-  Search, Menu, X, PlayCircle, Clock, CheckCircle2,
+  Menu, X, PlayCircle, Clock, CheckCircle2,
   ChevronRight, AlertCircle, Sparkles, BookX, Target, Zap,
   RefreshCw, TrendingUp, Code2, Send,
 } from "lucide-react";
 import { api, getCurrentUser, getAccessToken, connectNotifications } from "../services/api";
 import ThemeToggle from "../components/ThemeToggle";
+import DashboardSearch from "../components/DashboardSearch";
 import UserAvatar from "../components/UserAvatar";
 import { EmptyState } from "../components/UXStates";
 import { lessonPath } from "../utils/navigation";
+import { renderLiteMarkdown } from "../utils/renderLiteMarkdown";
 
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
 function timeAgo(dateStr) {
@@ -49,10 +51,7 @@ function Header({ user, onOpenMobileMenu, unreadCount = 0 }) {
         </div>
       </div>
       <div className="flex items-center gap-3 sm:gap-5">
-        <div className="relative hidden md:block">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-faint)]" />
-          <input type="text" placeholder="Search courses, mentors..." className="app-input w-64 pl-9 pr-4 py-1.5 text-sm" />
-        </div>
+        <DashboardSearch />
         <div className="flex items-center gap-2 border-l border-[var(--border)] pl-3 sm:pl-5">
           <ThemeToggle />
           <Link to="/notifications" className="relative p-2 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] rounded-full transition-colors">
@@ -110,6 +109,11 @@ export default function StudentDashboard() {
   const [catalogCourses, setCatalogCourses] = useState([]);
   const [struggles, setStruggles] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [meetingsEnabled, setMeetingsEnabled] = useState(false);
+
+  useEffect(() => {
+    api.meetings.status().then((r) => setMeetingsEnabled(!!r?.configured)).catch(() => setMeetingsEnabled(false));
+  }, []);
 
   const [loadingHero, setLoadingHero] = useState(true);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -454,7 +458,8 @@ export default function StudentDashboard() {
                   </section>
                 </div>
                 <div className="space-y-6">
-                  {/* Live Meeting Join Card */}
+                  {/* Live Meeting Join Card — only when meetings are set up on the server */}
+                  {meetingsEnabled && (
                   <section className="bg-[var(--card-bg)] rounded-xl border border-[var(--border)] p-5 shadow-sm">
                     <div className="flex items-center gap-2 mb-3">
                       <Video className="w-5 h-5 text-teal-700" />
@@ -481,6 +486,7 @@ export default function StudentDashboard() {
                       </button>
                     </form>
                   </section>
+                  )}
 
                   <section className="bg-stone-800 rounded-xl p-5 text-white shadow-md relative overflow-hidden">
                     <div className="absolute right-0 top-0 opacity-10 pointer-events-none"><Sparkles className="w-32 h-32 -mt-8 -mr-8" /></div>
@@ -563,8 +569,8 @@ export default function StudentDashboard() {
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[var(--bg)]">
             {chatMessages.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] p-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-teal-600 text-white rounded-br-none' : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-bl-none'}`}>
-                  {msg.text}
+                <div className={`max-w-[80%] p-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-teal-600 text-white rounded-br-none' : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-bl-none space-y-2'}`}>
+                  {msg.role === 'assistant' ? renderLiteMarkdown(msg.text) : msg.text}
                 </div>
               </div>
             ))}

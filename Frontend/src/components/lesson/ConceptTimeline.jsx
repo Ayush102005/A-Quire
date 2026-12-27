@@ -1,11 +1,8 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Lightbulb } from 'lucide-react';
+import { formatClock } from '../../utils/formatClock';
 
-function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
+const formatTime = formatClock;
 
 const typeConfig = {
   checkpoint: { color: 'bg-emerald-500', label: 'Checkpoint', icon: CheckCircle2 },

@@ -407,7 +407,7 @@ async def get_translated_transcript(
     # Return whatever is stored in the DB to avoid any live YouTube network call.
     # On AWS EC2 (and other cloud/datacenter IPs), YouTube blocks all live
     # transcript API requests — the DB-cached version is the only reliable source.
-    if lang in ("original", "en") and lesson.transcript:
+    if lang == "original" and lesson.transcript:
         return lesson.transcript
 
     # For non-English translations, attempt a live YouTube fetch.
@@ -426,10 +426,14 @@ async def get_translated_transcript(
     if live_transcript:
         return live_transcript
 
-    # Fallback: return the DB-cached transcript (usually English even if a
-    # different language was requested — still better than an empty panel).
+    # The translation could not be fetched. Say so rather than quietly
+    # returning the original language under a translated label — the lesson
+    # page shows a notice and keeps the original transcript on screen.
     if lesson.transcript:
-        return lesson.transcript
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="A translated transcript isn't available for this video right now.",
+        )
 
     raise HTTPException(
         status.HTTP_404_NOT_FOUND,

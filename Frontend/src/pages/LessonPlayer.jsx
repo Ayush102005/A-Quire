@@ -16,6 +16,7 @@ import FocusModeHUD from '../components/lesson/FocusModeHUD';
 import { Zap } from 'lucide-react';
 import { TrackingState, AttentionState } from '../utils/gazeState';
 import './LessonPlayer.css';
+import { formatClock } from '../utils/formatClock';
 
 export default function LessonPlayer() {
   const navigate = useNavigate();
@@ -93,6 +94,7 @@ export default function LessonPlayer() {
   const [isAutoDetected, setIsAutoDetected] = useState(false);
   const [transcriptLang, setTranscriptLang] = useState('original');
   const [translatedTranscript, setTranslatedTranscript] = useState(null);
+  const [transcriptNotice, setTranscriptNotice] = useState('');
   
   const [isTranslating, setIsTranslating] = useState(false);
 
@@ -783,13 +785,18 @@ export default function LessonPlayer() {
       setTranslatedTranscript(null);
       return;
     }
+    setTranscriptNotice('');
     const fetchTranslated = async () => {
       setIsTranslating(true);
       try {
         const trans = await api.lessons.fetchTranslatedTranscript(lessonId, transcriptLang);
         setTranslatedTranscript(trans);
-      } catch (err) {
-        console.error("Failed to fetch translated transcript", err);
+      } catch {
+        // Translation isn't available: go back to the original transcript and
+        // say so, instead of leaving the menu on a language that isn't shown.
+        setTranslatedTranscript(null);
+        setTranscriptLang('original');
+        setTranscriptNotice("Translation isn't available for this video yet, so the original transcript is shown.");
       } finally {
         setIsTranslating(false);
       }
@@ -831,18 +838,9 @@ export default function LessonPlayer() {
   const computedProgress = totalSeconds > 0 ? Math.min(100, Math.round((watchedSeconds / totalSeconds) * 100)) : 0;
   const lessonProgress = Math.max(savedProgress, computedProgress);
   
-  // DEBUG LOGGING
-  console.log('LessonPlayer state:', {
-    watchedSeconds,
-    totalSeconds,
-    savedProgress,
-    computedProgress,
-    lessonProgress,
-    lesson_duration: lesson?.duration_seconds,
-  });
 
-  const currentTime = totalSeconds > 0 ? `${Math.floor(watchedSeconds / 60)}:${String(watchedSeconds % 60).padStart(2, '0')}` : '--:--';
-  const totalTime = totalSeconds > 0 ? `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}` : '--:--';
+  const currentTime = totalSeconds > 0 ? formatClock(watchedSeconds) : '--:--';
+  const totalTime = totalSeconds > 0 ? formatClock(totalSeconds) : '--:--';
 
   const chapters = lesson?.chapters ?? [];
   const transcriptItems = translatedTranscript || lesson?.transcript || lesson?.transcript_items || [];
@@ -888,6 +886,10 @@ export default function LessonPlayer() {
   const handleTimeUpdate = useCallback((e) => {
     if (e?.target?.currentTime !== undefined) {
       const newTime = Math.floor(e.target.currentTime);
+      // The player is polled twice a second even while paused. When the
+      // whole second hasn't changed there is nothing to update, and setting
+      // state anyway re-rendered the entire page every tick.
+      if (newTime === currentTimeRef.current) return;
       // Detect rewatch: student seeked back more than 5 s. This is the
       // "reading the same line/section again and again" signal.
       //
@@ -962,9 +964,7 @@ export default function LessonPlayer() {
   }, []);
 
   const handleDurationChange = useCallback((duration) => {
-    console.log('handleDurationChange called with duration:', duration, 'displayLesson.durationSeconds:', displayLesson.durationSeconds);
     if (displayLesson.durationSeconds === 0 && duration > 0) {
-      console.log('Updating lesson duration in state to:', duration);
       setLesson(prev => prev ? { ...prev, duration_seconds: duration } : prev);
     }
   }, [displayLesson.durationSeconds]);
@@ -1348,6 +1348,7 @@ export default function LessonPlayer() {
                     onSeek={handleSeek} 
                     lang={transcriptLang}
                     onLangChange={setTranscriptLang}
+                    notice={transcriptNotice}
                     isLoading={isTranslating}
                   />
                 </div>
@@ -1380,6 +1381,7 @@ export default function LessonPlayer() {
                     onSeek={handleSeek}
                     lang={transcriptLang}
                     onLangChange={setTranscriptLang}
+                    notice={transcriptNotice}
                     isLoading={isTranslating}
                   />
                 </div>

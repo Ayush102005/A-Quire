@@ -3,6 +3,7 @@ app/api/v1/meetings.py
 ────────────────────────
 JaaS (Jitsi as a Service) meeting authentication.
 
+GET /meetings/status — whether video meetings are set up on this server
 GET /meetings/{room_id}/token — signed JWT for the caller to join a room
 
 JaaS rejects every join with no signed token at all ("Sorry, you're not
@@ -25,13 +26,23 @@ from app.models.student import User
 router = APIRouter(prefix="/meetings", tags=["Meetings"])
 
 
+def _meetings_configured() -> bool:
+    return bool(settings.JAAS_APP_ID and settings.JAAS_API_KEY_ID and settings.JAAS_PRIVATE_KEY)
+
+
+@router.get("/status")
+async def get_meeting_status(current_user: User = Depends(get_current_user)) -> dict:
+    """Lets the dashboard hide the Live Meeting card when meetings can't work."""
+    return {"configured": _meetings_configured()}
+
+
 @router.get("/{room_id}/token")
 async def get_meeting_token(
     room_id: str,
     current_user: User = Depends(get_current_user),
     _rl: None = rate_limit(30, 60),
 ) -> dict:
-    if not (settings.JAAS_APP_ID and settings.JAAS_API_KEY_ID and settings.JAAS_PRIVATE_KEY):
+    if not _meetings_configured():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Video meetings are not configured on this server.",

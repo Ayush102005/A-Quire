@@ -23,6 +23,10 @@ export default function AdaptiveQuiz() {
   const [session, setSession] = useState(null);
   const [questionCount, setQuestionCount] = useState(0);
   const [marks, setMarks] = useState(0);
+  // For the end-of-session summary.
+  const [answeredCount, setAnsweredCount] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [ability, setAbility] = useState(null);
   const [topicName, setTopicName] = useState('Loading...');
 
   // Target marks is student-configurable (a setup screen picks it before the
@@ -135,13 +139,11 @@ export default function AdaptiveQuiz() {
 
     try {
       const nextQ = await api.assessments.next(sessionId);
-      console.log('[AdaptiveQuiz] /next response:', JSON.stringify(nextQ));
       if (nextQ.is_complete || !nextQ.question) {
         setDone(true);
       } else {
         // Parse options if it's a string, otherwise it should be an object
         let parsedOptions = nextQ.question.options;
-        console.log('[AdaptiveQuiz] raw options:', parsedOptions, typeof parsedOptions);
         if (typeof parsedOptions === 'string') {
            parsedOptions = JSON.parse(parsedOptions);
         }
@@ -166,6 +168,9 @@ export default function AdaptiveQuiz() {
     try {
       const result = await api.assessments.submit(session.id, question.id, selected, confidence);
       setResponseId(result.response_id);
+      setAnsweredCount(n => n + 1);
+      if (result.is_correct) setCorrectCount(n => n + 1);
+      if (typeof result.new_theta === 'number') setAbility(result.new_theta);
       
       if (result.is_correct) {
         setResultType('correct');
@@ -320,14 +325,31 @@ export default function AdaptiveQuiz() {
           ) : (
             <>
               <h2 className="text-2xl font-bold text-stone-900 mb-2">Session Complete!</h2>
-              <p className={`text-stone-500 ${isExamMode ? 'mb-4' : 'mb-8'}`}>The Adaptive Engine has successfully measured your ability.</p>
+              <p className="text-stone-500 mb-6">Here is how this session went.</p>
+              <div className="grid grid-cols-3 gap-3 mb-4 text-left">
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200">
+                  <p className="text-[11px] font-medium text-stone-500">Score</p>
+                  <p className="text-lg font-bold text-stone-900">{Math.round(marks * 100) / 100} / {totalMarks}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200">
+                  <p className="text-[11px] font-medium text-stone-500">Correct</p>
+                  <p className="text-lg font-bold text-stone-900">{correctCount} of {answeredCount}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200">
+                  <p className="text-[11px] font-medium text-stone-500">Ability (θ)</p>
+                  <p className="text-lg font-bold text-stone-900">{ability === null ? '–' : ability.toFixed(2)}</p>
+                </div>
+              </div>
+              <p className={`text-xs text-stone-400 text-left ${isExamMode ? 'mb-4' : 'mb-8'}`}>
+                θ is the AMATTA engine's estimate of your ability on a scale from −4 to +4, where 0 is average. It updates after every answer.
+              </p>
             </>
           )}
           
           {isExamMode && questionCount > 0 && (
             <div className="mb-8 p-4 bg-teal-50 border border-teal-200 rounded-xl text-teal-800 text-sm text-left">
               <strong>Exam Mode Completed</strong><br />
-              Your final score is {Math.round(marks * 100) / 100} / {totalMarks}. All explanations and feedback would be reviewed here.
+              Feedback was hidden during the session. Your answers and misconceptions are on the Progress page.
             </div>
           )}
 

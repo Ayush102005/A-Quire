@@ -571,6 +571,9 @@ export const api = {
 
   // Video meetings (JaaS)
   meetings: {
+    async status() {
+      return request(`/meetings/status`);
+    },
     async getToken(roomId) {
       return request(`/meetings/${encodeURIComponent(roomId)}/token`);
     },

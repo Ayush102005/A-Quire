@@ -1,13 +1,10 @@
 import React, { useRef, useEffect } from 'react';
 import { Clock } from 'lucide-react';
+import { formatClock } from '../../utils/formatClock';
 
-function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
+const formatTime = formatClock;
 
-export default function TranscriptPanel({ segments, currentTime, onSeek, lang = 'original', onLangChange, isLoading = false }) {
+export default function TranscriptPanel({ segments, currentTime, onSeek, lang = 'original', onLangChange, isLoading = false, notice = '' }) {
   const activeRef = useRef(null);
   const containerRef = useRef(null);
 
@@ -63,6 +60,11 @@ export default function TranscriptPanel({ segments, currentTime, onSeek, lang = 
           </select>
         )}
       </div>
+      {notice && (
+        <p role="status" className="px-4 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-200 dark:text-amber-200 dark:bg-amber-500/10 dark:border-amber-500/30 shrink-0">
+          {notice}
+        </p>
+      )}
 
       <div
         ref={containerRef}

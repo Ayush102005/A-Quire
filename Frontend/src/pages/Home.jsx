@@ -374,9 +374,9 @@ export default function Home() {
           </div>
 
           {[
-            { title: 'Product', links: [['Features', '/features'], ['How it Works', '#how-it-works'], ['Security', '#'], ['Pricing', '#']] },
-            { title: 'Company', links: [['About Us', '#'], ['Careers', '#'], ['Contact Sales', '#']] },
-            { title: 'Legal', links: [['Privacy Policy', '#'], ['Terms of Service', '#']] },
+            { title: 'Product', links: [['Features', '/features'], ['How it Works', '#how-it-works'], ['Try the demo', '/demo']] },
+            { title: 'Privacy', links: [['How we handle your data', '#privacy']] },
+            { title: 'Account', links: [['Log in', '/login'], ['Sign up', '/signup']] },
           ].map(({ title, links }) => (
             <div key={title}>
               <h4 className="font-bold text-white mb-5 text-sm">{title}</h4>

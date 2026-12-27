@@ -74,9 +74,46 @@ export function renderLiteMarkdown(text) {
     listItems = null;
   };
 
+  // Markdown tables (| a | b |) — AI mentor replies often use them, and
+  // without this they showed up as raw pipes and dashes.
+  let tableRows = null;
+  const splitRow = (row) => row.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  const flushTable = () => {
+    if (tableRows && tableRows.length) {
+      const [head, ...body] = tableRows;
+      const k = `table-${blocks.length}`;
+      blocks.push(
+        <div key={k} className="overflow-x-auto my-2">
+          <table className="text-xs border-collapse w-full">
+            <thead>
+              <tr>{head.map((c, i) => <th key={i} className="border border-[var(--border)] px-2 py-1 text-left font-semibold bg-[var(--surface-2)]">{renderInline(c, `${k}-h${i}`)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {body.map((r, ri) => (
+                <tr key={ri}>{r.map((c, ci) => <td key={ci} className="border border-[var(--border)] px-2 py-1">{renderInline(c, `${k}-${ri}-${ci}`)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    tableRows = null;
+  };
+  const flushBlocks = () => { flushList(); flushTable(); };
+
   const lines = text.split('\n');
   lines.forEach((rawLine, idx) => {
     const line = rawLine.trim();
+
+    if (codeLines === null && line.startsWith('|') && line.indexOf('|', 1) > 0) {
+      flushList();
+      // Skip the |---|:---:| separator row under the header.
+      if (/^\|?[\s:|-]+\|?$/.test(line) && line.includes('-')) return;
+      if (!tableRows) tableRows = [];
+      tableRows.push(splitRow(line));
+      return;
+    }
+    flushTable();
 
     if (codeLines !== null) {
       if (line.startsWith('```')) {
@@ -133,7 +170,7 @@ export function renderLiteMarkdown(text) {
     flushList();
     blocks.push(<p key={`p-${idx}`}>{renderInline(line, `p-${idx}`)}</p>);
   });
-  flushList();
+  flushBlocks();
   // An unterminated fence (no closing ```) still renders what was
   // collected rather than silently dropping it.
   if (codeLines !== null && codeLines.length) {
