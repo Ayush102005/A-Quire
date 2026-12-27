@@ -4,6 +4,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { GazeProvider } from '../contexts/GazeProvider';
 import { useGaze } from '../contexts/useGaze';
 import { useGazeTracker } from '../hooks/useGazeTracker';
+import { TrackingState } from '../utils/gazeState';
 
 vi.mock('../hooks/useGazeTracker');
 
@@ -23,18 +24,11 @@ const TestComponent = () => {
 describe('GazeProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it('renders children successfully', () => {
-    useGazeTracker.mockReturnValue({
-      gazeReady: true,
-      gazeQuality: 'good',
-      stream: null,
-      struggleScore: 0,
-      fixationDurationMs: 0,
-      gazeOffScreenMs: 0,
-      resetMetrics: vi.fn(),
-    });
+    useGazeTracker.mockReturnValue({ isTracking: false, trackingState: TrackingState.TRACKING_OFF });
 
     render(
       <GazeProvider>
@@ -45,15 +39,12 @@ describe('GazeProvider', () => {
     expect(screen.getByTestId('child')).toHaveTextContent('Child Content');
   });
 
-  it('maintains active state when camera permission is granted/quality is good', () => {
+  it('is active with good quality while the tracker is running, and can be turned off', () => {
+    const stopTracking = vi.fn();
     useGazeTracker.mockReturnValue({
-      gazeReady: true,
-      gazeQuality: 'good',
-      stream: {},
-      struggleScore: 0,
-      fixationDurationMs: 0,
-      gazeOffScreenMs: 0,
-      resetMetrics: vi.fn(),
+      isTracking: true,
+      trackingState: TrackingState.TRACKING_ACTIVE,
+      stopTracking,
     });
 
     render(
@@ -62,26 +53,21 @@ describe('GazeProvider', () => {
       </GazeProvider>
     );
 
-    act(() => {
-      screen.getByText('Enable').click();
-    });
-
     expect(screen.getByTestId('is-active')).toHaveTextContent('true');
     expect(screen.getByTestId('gaze-quality')).toHaveTextContent('good');
+
+    act(() => {
+      screen.getByText('Disable').click();
+    });
+    expect(stopTracking).toHaveBeenCalledTimes(1);
   });
 
-  it('turns off automatically when camera permission is denied (gazeQuality unavailable)', () => {
-    // The auto-kill effect only fires after the engine was briefly ready
-    // (avoids killing gaze mid-initialization) — simulate that real
-    // ready-then-lost transition rather than starting already-unavailable.
+  it('becomes inactive when the tracker stops, and asks for consent before starting again', () => {
+    const startTracking = vi.fn();
     useGazeTracker.mockReturnValue({
-      gazeReady: true,
-      gazeQuality: 'good',
-      stream: null,
-      struggleScore: 0,
-      fixationDurationMs: 0,
-      gazeOffScreenMs: 0,
-      resetMetrics: vi.fn(),
+      isTracking: true,
+      trackingState: TrackingState.TRACKING_ACTIVE,
+      startTracking,
     });
 
     const { rerender } = render(
@@ -89,31 +75,29 @@ describe('GazeProvider', () => {
         <TestComponent />
       </GazeProvider>
     );
+    expect(screen.getByTestId('is-active')).toHaveTextContent('true');
+
+    useGazeTracker.mockReturnValue({
+      isTracking: false,
+      trackingState: TrackingState.ERROR,
+      startTracking,
+    });
+    rerender(
+      <GazeProvider>
+        <TestComponent />
+      </GazeProvider>
+    );
+    expect(screen.getByTestId('is-active')).toHaveTextContent('false');
+    expect(screen.getByTestId('gaze-quality')).toHaveTextContent('none');
 
     act(() => {
       screen.getByText('Enable').click();
     });
-    expect(screen.getByTestId('is-active')).toHaveTextContent('true');
-
-    useGazeTracker.mockReturnValue({
-      gazeReady: false,
-      gazeQuality: 'unavailable',
-      stream: null,
-      struggleScore: 0,
-      fixationDurationMs: 0,
-      gazeOffScreenMs: 0,
-      resetMetrics: vi.fn(),
-    });
+    expect(startTracking).not.toHaveBeenCalled();
 
     act(() => {
-      rerender(
-        <GazeProvider>
-          <TestComponent />
-        </GazeProvider>
-      );
+      screen.getByText('Allow camera access').click();
     });
-
-    expect(screen.getByTestId('is-active')).toHaveTextContent('false');
-    expect(screen.getByTestId('gaze-quality')).toHaveTextContent('unavailable');
+    expect(startTracking).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,77 +1,84 @@
-import { describe, it, expect } from 'vitest';
-import { defineAOIs, assignToAOI, isContentAOI, isBackgroundAOI } from '../utils/gazeAOI';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { GazeAOI, AOI_TYPES } from '../utils/gazeAOI';
 
-function fakeContainer(rect) {
-  return {
-    getBoundingClientRect: () => rect,
-    querySelector: () => null,
-    querySelectorAll: () => [],
-  };
+const WIDTH = 1000;
+const HEIGHT = 800;
+
+function addRegion(id, [left, top, right, bottom]) {
+  const el = document.createElement('div');
+  el.id = id;
+  el.getBoundingClientRect = vi.fn(() => ({ left, top, right, bottom }));
+  document.body.appendChild(el);
+  return el;
 }
 
-const RECT = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
+describe('GazeAOI', () => {
+  let aoi;
 
-describe('gazeAOI — defineAOIs + assignToAOI', () => {
-  it('classifies dsa context points into DESCRIPTION / CODE_EDITOR / TEST_OUTPUT', () => {
-    const aois = defineAOIs(fakeContainer(RECT), 'dsa');
-
-    const descriptionPoint = assignToAOI({ x: 100, y: 300 }, aois); // left half
-    expect(descriptionPoint.aoiId).toBe('DESCRIPTION');
-
-    const editorPoint = assignToAOI({ x: 600, y: 100 }, aois); // right half, top 70%
-    expect(editorPoint.aoiId).toBe('CODE_EDITOR');
-
-    const outputPoint = assignToAOI({ x: 600, y: 550 }, aois); // right half, bottom 30%
-    expect(outputPoint.aoiId).toBe('TEST_OUTPUT');
+  beforeEach(() => {
+    vi.stubGlobal('innerWidth', WIDTH);
+    vi.stubGlobal('innerHeight', HEIGHT);
+    aoi = new GazeAOI();
   });
 
-  it('classifies video context points into VIDEO_CONTENT / VIDEO_CONTROLS', () => {
-    const aois = defineAOIs(fakeContainer(RECT), 'video');
-
-    const contentPoint = assignToAOI({ x: 400, y: 300 }, aois);
-    expect(contentPoint.aoiId).toBe('VIDEO_CONTENT');
-
-    const controlsPoint = assignToAOI({ x: 400, y: 590 }, aois); // bottom 80px
-    expect(controlsPoint.aoiId).toBe('VIDEO_CONTROLS');
+  afterEach(() => {
+    aoi.destroy();
+    document.body.innerHTML = '';
+    vi.unstubAllGlobals();
   });
 
-  it('falls back to proportional AOIs for quiz contexts without matching DOM elements', () => {
-    const aois = defineAOIs(fakeContainer(RECT), 'jee');
+  it('classifies points on the video, transcript and mentor panel', () => {
+    addRegion('video-player-container', [0, 0, 600, 400]);
+    addRegion('transcript-panel', [0, 450, 600, 800]);
+    addRegion('mentor-panel', [650, 0, 1000, 800]);
 
-    const questionPoint = assignToAOI({ x: 400, y: 50 }, aois);   // top 30%
-    expect(questionPoint.aoiId).toBe('QUESTION');
-
-    const optionsPoint = assignToAOI({ x: 400, y: 300 }, aois);  // middle 50%
-    expect(optionsPoint.aoiId).toBe('OPTIONS');
-
-    const submitPoint = assignToAOI({ x: 400, y: 580 }, aois);   // bottom 20%
-    expect(submitPoint.aoiId).toBe('SUBMIT_BTN');
+    expect(aoi.classifyGaze(300, 200)).toBe(AOI_TYPES.VIDEO);
+    expect(aoi.classifyGaze(300, 600)).toBe(AOI_TYPES.TRANSCRIPT);
+    expect(aoi.classifyGaze(800, 200)).toBe(AOI_TYPES.MENTOR);
   });
 
-  it('returns no AOI (background/off-target) for a point far outside all regions', () => {
-    const aois = defineAOIs(fakeContainer(RECT), 'dsa');
-    const farPoint = assignToAOI({ x: 5000, y: 5000 }, aois);
-    // Gaussian fallback likelihood is negligible this far away — no hit, no fallback match.
-    expect(farPoint.aoiId).toBeNull();
-    expect(isBackgroundAOI(farPoint.aoiId)).toBe(true);
-  });
-});
+  it('prefers the video when two regions overlap', () => {
+    addRegion('transcript-panel', [0, 0, 600, 800]);
+    addRegion('video-player-container', [0, 0, 600, 400]);
 
-describe('gazeAOI — content/background classification', () => {
-  it('treats all defined AOI ids (fixed + fallback + per-element) as content', () => {
-    const contentIds = [
-      'VIDEO_CONTENT', 'VIDEO_CONTROLS', 'CODE_EDITOR', 'TEST_OUTPUT',
-      'DESCRIPTION', 'QUESTION', 'OPTIONS', 'OPTION_0', 'OPTION_7', 'SUBMIT_BTN',
-    ];
-    for (const id of contentIds) {
-      expect(isContentAOI(id)).toBe(true);
-      expect(isBackgroundAOI(id)).toBe(false);
-    }
+    expect(aoi.classifyGaze(300, 200)).toBe(AOI_TYPES.VIDEO);
+    expect(aoi.classifyGaze(300, 600)).toBe(AOI_TYPES.TRANSCRIPT);
   });
 
-  it('treats null / unrecognized ids as background/off-target', () => {
-    expect(isContentAOI(null)).toBe(false);
-    expect(isBackgroundAOI(null)).toBe(true);
-    expect(isBackgroundAOI('SOME_MARGIN_REGION')).toBe(true);
+  it('reports the rest of the page when the point is in no lesson region', () => {
+    addRegion('video-player-container', [0, 0, 600, 400]);
+    expect(aoi.classifyGaze(900, 700)).toBe(AOI_TYPES.OTHER_PAGE_AREA);
+  });
+
+  it('reports points beyond any edge as outside the viewport, even inside a region', () => {
+    addRegion('video-player-container', [-100, -100, 1100, 900]);
+
+    expect(aoi.classifyGaze(-1, 400)).toBe(AOI_TYPES.OUTSIDE_VIEWPORT);
+    expect(aoi.classifyGaze(WIDTH + 1, 400)).toBe(AOI_TYPES.OUTSIDE_VIEWPORT);
+    expect(aoi.classifyGaze(500, -1)).toBe(AOI_TYPES.OUTSIDE_VIEWPORT);
+    expect(aoi.classifyGaze(500, HEIGHT + 1)).toBe(AOI_TYPES.OUTSIDE_VIEWPORT);
+    expect(aoi.classifyGaze(WIDTH, HEIGHT)).toBe(AOI_TYPES.VIDEO);
+  });
+
+  it('measures a region once and measures it again after a scroll or resize', () => {
+    const video = addRegion('video-player-container', [0, 0, 600, 400]);
+    aoi.classifyGaze(300, 200);
+    aoi.classifyGaze(310, 210);
+    expect(video.getBoundingClientRect).toHaveBeenCalledTimes(1);
+
+    video.getBoundingClientRect.mockReturnValue({ left: 0, top: -400, right: 600, bottom: 0 });
+    window.dispatchEvent(new Event('scroll'));
+    expect(aoi.classifyGaze(300, 200)).toBe(AOI_TYPES.OTHER_PAGE_AREA);
+
+    vi.stubGlobal('innerWidth', 500);
+    window.dispatchEvent(new Event('resize'));
+    expect(aoi.classifyGaze(700, 200)).toBe(AOI_TYPES.OUTSIDE_VIEWPORT);
+  });
+
+  it('stops listening for scroll and resize after destroy()', () => {
+    aoi.destroy();
+    vi.stubGlobal('innerWidth', 500);
+    window.dispatchEvent(new Event('resize'));
+    expect(aoi.classifyGaze(700, 200)).toBe(AOI_TYPES.OTHER_PAGE_AREA);
   });
 });

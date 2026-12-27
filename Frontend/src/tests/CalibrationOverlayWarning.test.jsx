@@ -1,42 +1,39 @@
-import React from 'react';
-import { render, act } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { GazeProvider } from '../contexts/GazeProvider';
-import CalibrationOverlay from '../components/lesson/CalibrationOverlay';
+import { CalibrationOverlay } from '../components/CalibrationOverlay';
+import { TRACKER_MODE, useGazeTracker } from '../hooks/useGazeTracker';
+import { TrackingState } from '../utils/gazeState';
 
-// Force tracing
-import.meta.env.VITE_GAZE_DEBUG_LOGS = 'true';
+vi.mock('../hooks/useGazeTracker', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useGazeTracker: vi.fn(),
+}));
 
-const originalError = console.error;
-console.error = (...args) => {
-  if (typeof args[0] === 'string' && args[0].includes('Cannot update a component')) {
-    originalError(...args);
-    throw new Error('REACT WARNING: ' + args[0]);
-  }
-};
-
-test('CalibrationOverlay rendering does not trigger GazeProvider state updates', () => {
-  const TestWrapper = () => {
-    return (
-      <GazeProvider>
-        <CalibrationOverlay 
-          onComplete={() => {}}
-          onCancel={() => {}}
-          rawGaze={{x: 0, y: 0}}
-          features={{}}
-          headPose={{yaw: 0, pitch: 0}}
-          qualityScore={0.8}
-        />
-      </GazeProvider>
-    );
-  };
-
-  render(<TestWrapper />);
-  
-  // Wait a moment for effects
-  act(() => {
-    vi.useFakeTimers();
-    vi.advanceTimersByTime(2000);
-    vi.useRealTimers();
+test('CalibrationOverlay shows the dot at its target without React update warnings', () => {
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  useGazeTracker.mockReturnValue({
+    isTracking: true,
+    trackerMode: TRACKER_MODE.NEW,
+    trackingState: TrackingState.CALIBRATION_REQUIRED,
+    calibration: {
+      status: 'collecting',
+      snapshot: { currentTargetIndex: 2, currentTarget: { x: 640, y: 120, settlingUntil: 0 } },
+    },
+    startCalibration: vi.fn(),
+    resetCalibration: vi.fn(),
+    stream: null,
   });
+
+  const { container } = render(<GazeProvider><CalibrationOverlay /></GazeProvider>);
+
+  expect(screen.getByText('Look at the dot')).toBeInTheDocument();
+  const dot = container.querySelector('[style*="left"]');
+  expect(dot).toHaveStyle({ left: '640px', top: '120px' });
+
+  const updateWarnings = consoleError.mock.calls.filter(
+    ([message]) => String(message).includes('Cannot update a component')
+  );
+  expect(updateWarnings).toEqual([]);
+  consoleError.mockRestore();
 });

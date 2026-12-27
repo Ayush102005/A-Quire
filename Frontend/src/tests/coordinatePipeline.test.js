@@ -1,109 +1,97 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { applyCalibration, invalidateCalibration } from '../utils/gazeCalibration';
+import { createRawGaze } from '../utils/rawGazeTracker';
+import { GazeCalibration } from '../utils/gazeCalibration';
 
-// Mock dependencies
-const mockInnerWidth = 1920;
-const mockInnerHeight = 1080;
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const GRID = [0.1, 0.5, 0.9];
 
-describe('Coordinate Pipeline Audit', () => {
+// Face landmarks for someone looking at (sx, sy), as fractions of the screen.
+// The iris moves between 30% and 70% of the eye opening, left to right in the
+// camera image as the gaze moves right.
+function landmarksLookingAt(sx, sy) {
+  const lm = new Array(478).fill(null).map(() => ({ x: 0.5, y: 0.5, z: 0 }));
+  const irisX = (sx - 0.5) * 0.04;
+  const irisY = (sy - 0.5) * 0.016;
+  lm[1] = { x: 0.5, y: 0.5, z: -0.1 };
+  lm[33] = { x: 0.35, y: 0.4, z: 0 };
+  lm[133] = { x: 0.45, y: 0.4, z: 0 };
+  lm[159] = { x: 0.4, y: 0.38, z: 0 };
+  lm[145] = { x: 0.4, y: 0.42, z: 0 };
+  lm[468] = { x: 0.4 + irisX, y: 0.4 + irisY, z: 0 };
+  lm[362] = { x: 0.55, y: 0.4, z: 0 };
+  lm[263] = { x: 0.65, y: 0.4, z: 0 };
+  lm[386] = { x: 0.6, y: 0.38, z: 0 };
+  lm[374] = { x: 0.6, y: 0.42, z: 0 };
+  lm[473] = { x: 0.6 + irisX, y: 0.4 + irisY, z: 0 };
+  return lm;
+}
+
+function calibrate() {
+  const calibration = new GazeCalibration();
+  const targets = GRID.flatMap((sy) => GRID.map((sx) => ({ sx, sy }))).map(({ sx, sy }, index) => ({
+    key: `target-${index}`, index, sx, sy, x: sx * WIDTH, y: sy * HEIGHT,
+  }));
+  calibration.startCalibration(targets);
+  for (const { sx, sy } of targets) {
+    const { key, settlingUntil } = calibration.getCurrentTarget();
+    for (let i = 0; i < 15; i++) {
+      const raw = createRawGaze(landmarksLookingAt(sx, sy));
+      calibration.addSample({ ...raw, targetKey: key, capturedAt: settlingUntil + i });
+    }
+    calibration.advanceTarget();
+  }
+  expect(calibration.fit().ok).toBe(true);
+  return calibration;
+}
+
+const gazeAt = (calibration, sx, sy) =>
+  calibration.predict(createRawGaze(landmarksLookingAt(sx, sy)).features);
+
+describe('Coordinate pipeline: face landmarks to screen position', () => {
   beforeEach(() => {
-    // Reset any state
-    invalidateCalibration();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it('verifies target coordinate generation is in CSS pixels', () => {
-    const w = mockInnerWidth;
-    const h = mockInnerHeight;
-    const mX = w * 0.1;
-    const mY = h * 0.1;
-    const w90 = w * 0.9;
-    const h90 = h * 0.9;
-
-    const targets = [
-      { x: mX, y: mY },          // top-left
-      { x: w / 2, y: h / 2 },    // center
-      { x: w90, y: h90 },        // bottom-right
-    ];
-
-    expect(targets[0].x).toBe(192);
-    expect(targets[0].y).toBe(108);
-    expect(targets[1].x).toBe(960);
-    expect(targets[1].y).toBe(540);
+  it('returns the position in the same CSS pixels as the calibration targets', () => {
+    const calibration = calibrate();
+    for (const [sx, sy] of [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9], [0.3, 0.7]]) {
+      const gaze = gazeAt(calibration, sx, sy);
+      expect(Math.abs(gaze.x - sx * WIDTH)).toBeLessThan(WIDTH * 0.03);
+      expect(Math.abs(gaze.y - sy * HEIGHT)).toBeLessThan(HEIGHT * 0.03);
+    }
   });
 
-  it('demonstrates the coordinate clamping bug in predictGaze', () => {
-    const vw = 1920;
-    const vh = 1080;
-    
-    // Simulate what predictGaze does internally
-    const predictGazeSimulated = (irisAvgXNorm, irisAvgYNorm) => {
-      const gx = irisAvgXNorm * vw;
-      const gy = irisAvgYNorm * vh;
-      // THE BUG: Math.min and Math.max clamps raw gaze
-      return { 
-        x: Math.max(0, Math.min(vw, gx)), 
-        y: Math.max(0, Math.min(vh, gy)) 
-      };
-    };
-
-    // If user looks far left, irisAvgXNorm might naturally fall outside [0, 1] bounds due to ratio estimation
-    const farLeftNorm = -0.1;
-    const farRightNorm = 1.1;
-
-    const gazeFarLeft = predictGazeSimulated(farLeftNorm, 0.5);
-    const gazeFarRight = predictGazeSimulated(farRightNorm, 0.5);
-
-    // Because of clamping, these both get stuck at 0 and vw
-    expect(gazeFarLeft.x).toBe(0);
-    expect(gazeFarRight.x).toBe(vw);
-
-    // This destroys the affine mapping during calibration! 
-    // An affine transform needs the true raw linear coordinate, not a clamped value.
+  it('does not clamp the prediction, so looking past an edge stays detectable', () => {
+    const calibration = calibrate();
+    expect(gazeAt(calibration, -0.2, 0.5).x).toBeLessThan(0);
+    expect(gazeAt(calibration, 1.2, 0.5).x).toBeGreaterThan(WIDTH);
+    expect(gazeAt(calibration, 0.5, -0.2).y).toBeLessThan(0);
+    expect(gazeAt(calibration, 0.5, 1.2).y).toBeGreaterThan(HEIGHT);
   });
 
-  it('verifies that x and y are not swapped and map correctly with unmirrored camera', () => {
-    // Simulate feature vector extraction
-    const vw = 1920;
-    const vh = 1080;
+  it('keeps x and y separate and pointing the right way', () => {
+    const calibration = calibrate();
+    const center = gazeAt(calibration, 0.5, 0.5);
+    const left = gazeAt(calibration, 0.2, 0.5);
+    const top = gazeAt(calibration, 0.5, 0.2);
 
-    // Looking LEFT on the screen -> Iris moves to the physical RIGHT of the user.
-    // In an unmirrored camera feed, user is on the left, right is on the right.
-    // The left eye outer corner is FURTHER RIGHT than the inner corner.
-    // Z.eyeLOut.x > Z.eyeLIn.x
-    const eyeLOutX = 0.6; // Right-most point of left eye
-    const eyeLInX = 0.4;  // Left-most point of left eye
-    
-    // Iris moves RIGHT (closer to eyeLOut)
-    const irisX_LookingLeft = 0.58; 
-
-    // safeRatio logic:
-    const safeRatioSimulated = (value, start, end) => {
-      const denominator = end - start;
-      return (value - start) / denominator;
-    };
-
-    // start = eyeLOutX, end = eyeLInX
-    const ratioLX = safeRatioSimulated(irisX_LookingLeft, eyeLOutX, eyeLInX);
-    
-    // (0.58 - 0.6) / (0.4 - 0.6) = -0.02 / -0.2 = 0.1
-    expect(ratioLX).toBeCloseTo(0.1);
-
-    // gx = ratioLX * vw = 0.1 * 1920 = 192 (Left side of screen)
-    // Looking LEFT correctly maps to smaller X coordinates. No swapping needed!
-    const gx = ratioLX * vw;
-    expect(gx).toBeLessThan(vw / 2);
+    expect(left.x).toBeLessThan(center.x - WIDTH * 0.2);
+    expect(Math.abs(left.y - center.y)).toBeLessThan(HEIGHT * 0.03);
+    expect(top.y).toBeLessThan(center.y - HEIGHT * 0.2);
+    expect(Math.abs(top.x - center.x)).toBeLessThan(WIDTH * 0.03);
   });
-  
-  it('verifies devicePixelRatio does not affect CSS pixel mapping', () => {
-    const dpr1_cssPixels = 1920;
-    const dpr2_cssPixels = 1920; // window.innerWidth is in CSS pixels
-    
-    // The calibration points use window.innerWidth directly.
-    expect(dpr1_cssPixels).toEqual(dpr2_cssPixels);
-    // So devicePixelRatio has NO impact on the calibration math.
+
+  it('gives the same position on normal and high-density screens', () => {
+    vi.stubGlobal('devicePixelRatio', 1);
+    const normal = gazeAt(calibrate(), 0.3, 0.7);
+    vi.stubGlobal('devicePixelRatio', 2);
+    const highDensity = gazeAt(calibrate(), 0.3, 0.7);
+    expect(highDensity).toEqual(normal);
   });
 });

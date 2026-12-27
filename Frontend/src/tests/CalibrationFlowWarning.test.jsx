@@ -1,45 +1,49 @@
-import React, { useState } from 'react';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { GazeProvider } from '../contexts/GazeProvider';
-import GazeTracker from '../components/lesson/GazeTracker';
+import { useGazeTracker } from '../hooks/useGazeTracker';
+import { TrackingState } from '../utils/gazeState';
 
-// Force tracing
-import.meta.env.VITE_GAZE_DEBUG_LOGS = 'true';
+vi.mock('../hooks/useGazeTracker');
 
-const originalError = console.error;
-console.error = (...args) => {
-  if (typeof args[0] === 'string' && args[0].includes('Cannot update a component')) {
-    originalError(...args);
-    throw new Error('REACT WARNING: ' + args[0]);
-  }
-};
+test('calibration starts by itself once per session, without React update warnings', () => {
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const startCalibration = vi.fn();
+  const needsCalibration = {
+    isTracking: true,
+    trackingState: TrackingState.CALIBRATION_REQUIRED,
+    calibration: { status: 'not_calibrated' },
+    startCalibration,
+  };
+  const show = (gaze, rerender) => {
+    useGazeTracker.mockReturnValue(gaze);
+    const ui = <GazeProvider><div /></GazeProvider>;
+    return rerender ? rerender(ui) : render(ui);
+  };
 
-const Wrapper = () => {
-  return (
-    <GazeProvider>
-      <GazeTracker isPaused={false} onFixation={() => {}} onInactivity={() => {}} />
-    </GazeProvider>
+  const { rerender } = show(needsCalibration);
+  expect(startCalibration).toHaveBeenCalledTimes(1);
+
+  // Nine separate targets, in pixels inside the window
+  const targets = startCalibration.mock.calls[0][0];
+  expect(targets).toHaveLength(9);
+  expect(new Set(targets.map((t) => `${t.x},${t.y}`)).size).toBe(9);
+  expect(Math.max(...targets.map((t) => t.x))).toBeGreaterThan(window.innerWidth / 2);
+  expect(targets.every((t) => t.x > 0 && t.x < window.innerWidth && t.y > 0 && t.y < window.innerHeight)).toBe(true);
+
+  // The student skips it: calibration is needed again, but must not restart
+  show({ ...needsCalibration, trackingState: TrackingState.TRACKING_ACTIVE }, rerender);
+  show({ ...needsCalibration }, rerender);
+  expect(startCalibration).toHaveBeenCalledTimes(1);
+
+  // Tracking is turned off and on again: a new session may calibrate
+  show({ ...needsCalibration, isTracking: false }, rerender);
+  show({ ...needsCalibration }, rerender);
+  expect(startCalibration).toHaveBeenCalledTimes(2);
+
+  const updateWarnings = consoleError.mock.calls.filter(
+    ([message]) => String(message).includes('Cannot update a component')
   );
-};
-
-test('Calibration flow test to trigger warning', async () => {
-  vi.useFakeTimers();
-
-  const { unmount } = render(<Wrapper />);
-  
-  // Wait for initial render and effects
-  act(() => {
-    vi.advanceTimersByTime(100);
-  });
-
-  // Mock getCalibrationQuality so it returns something
-  // Wait, the warning is supposedly triggered during the interval inside CalibrationOverlay!
-  // GazeTracker renders CalibrationOverlay when showCalibration is true.
-  // showCalibration is set to true when "Calibrate" button is clicked in GazeTracker.
-  // But wait, the Calibrate button only appears when calibration is needed!
-  // Let's just directly render CalibrationOverlay inside GazeProvider.
-
-  unmount();
-  vi.useRealTimers();
+  expect(updateWarnings).toEqual([]);
+  consoleError.mockRestore();
 });

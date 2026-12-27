@@ -1,30 +1,20 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { createMetrics, updateMetrics } from '../utils/gazeMetrics';
+import { describe, it, expect } from 'vitest';
+import { isGazeSignalStrong, isBehaviorSignalStrong } from '../utils/gazeMetrics';
 
+// struggleSignals.test.js covers how the two signals are combined; these
+// tests cover the limits of each signal on its own.
 describe('gazeMetrics', () => {
-  let metrics;
-
-  beforeEach(() => {
-    metrics = createMetrics();
+  it('treats gaze as a strong signal only after 4 seconds off the lesson', () => {
+    expect(isGazeSignalStrong('off_lesson', 3999)).toBe(false);
+    expect(isGazeSignalStrong('off_lesson', 4000)).toBe(true);
+    expect(isGazeSignalStrong('on_lesson', 60000)).toBe(false);
+    expect(isGazeSignalStrong('unknown', 60000)).toBe(false);
   });
 
-  it('accumulates dwell time for high confidence samples', () => {
-    // First sample establishes currentLine
-    metrics = updateMetrics({ lineId: 'L1', lineIndex: 1, confidence: 0.9 }, metrics, 100);
-    expect(metrics.currentLine).toBe('L1');
-    expect(metrics.dwellMs).toBe(0);
-
-    // Second sample adds dwell
-    metrics = updateMetrics({ lineId: 'L1', lineIndex: 1, confidence: 0.9 }, metrics, 100);
-    expect(metrics.dwellMs).toBe(100);
-  });
-
-  it('ignores low confidence samples', () => {
-    metrics = updateMetrics({ lineId: 'L1', lineIndex: 1, confidence: 0.9 }, metrics, 100);
-    expect(metrics.dwellMs).toBe(0);
-
-    // Low confidence sample should not accumulate dwell
-    metrics = updateMetrics({ lineId: 'L1', lineIndex: 1, confidence: 0.2 }, metrics, 100);
-    expect(metrics.dwellMs).toBe(0);
+  it('treats behaviour as a strong signal only when paused for more than 10 seconds', () => {
+    const lastInteraction = 1000;
+    expect(isBehaviorSignalStrong(false, lastInteraction, lastInteraction + 10000)).toBe(false);
+    expect(isBehaviorSignalStrong(false, lastInteraction, lastInteraction + 10001)).toBe(true);
+    expect(isBehaviorSignalStrong(true, lastInteraction, lastInteraction + 60000)).toBe(false);
   });
 });
