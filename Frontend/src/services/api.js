@@ -51,31 +51,46 @@ function isTokenExpired(token, skewSeconds = 10) {
 // rather than a clean close — this is what callers like connectNotifications
 // should call instead of getAccessToken() directly. Returns null if there's
 // no way to get a valid token (not logged in, or refresh token also dead).
+// One shared refresh at a time. When a page loads with an expired token it
+// fires several requests at once; without this, each one would call
+// /auth/refresh with the same refresh token, and since the server rotates
+// refresh tokens, every call after the first fails and logs the user out.
+let refreshInFlight = null;
+
+function refreshAccessToken() {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const refreshToken = getRefreshToken();
+      if (!refreshToken) return null;
+      try {
+        const res = await fetch(`${BASE_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (!res.ok) {
+          clearAuth();
+          return null;
+        }
+        const data = await res.json();
+        localStorage.setItem("access_token", data.access_token);
+        localStorage.setItem("refresh_token", data.refresh_token);
+        return data.access_token;
+      } catch {
+        return null;
+      }
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
 export async function ensureFreshAccessToken() {
   const token = getAccessToken();
   if (!token) return null;
   if (!isTokenExpired(token)) return token;
-
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-
-  try {
-    const res = await fetch(`${BASE_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    });
-    if (!res.ok) {
-      clearAuth();
-      return null;
-    }
-    const data = await res.json();
-    localStorage.setItem("access_token", data.access_token);
-    localStorage.setItem("refresh_token", data.refresh_token);
-    return data.access_token;
-  } catch {
-    return null;
-  }
+  return refreshAccessToken();
 }
 
 // Generic fetch wrapper with auth header & token refresh
@@ -103,25 +118,12 @@ async function request(endpoint, options = {}) {
     "/auth/reset-password",
   ];
   const isPublicAuth = AUTH_PUBLIC_PATHS.some((p) => endpoint.startsWith(p));
-  const token = getAccessToken();
-  if (token && !isPublicAuth) {
+  // Renew an expired token before sending, so a page opened after a long
+  // break doesn't start with a burst of 401s.
+  const token = isPublicAuth ? null : (await ensureFreshAccessToken()) || getAccessToken();
+  if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-
-  // Debug helper: mask token for logs
-  function mask(t) {
-    if (!t) return null;
-    return t.length > 12 ? `${t.slice(0,8)}...${t.slice(-4)}` : t;
-  }
-
-  // Debug logging to help diagnose 401s — remove in production
-  try {
-    // eslint-disable-next-line no-console
-    console.debug('[api] Request:', (options.method || 'GET'), url, {
-      Authorization: headers.Authorization ? `Bearer ${mask(token)}` : null,
-      isPublicAuth,
-    });
-  } catch (e) {}
 
   const config = {
     ...options,
@@ -129,46 +131,17 @@ async function request(endpoint, options = {}) {
   };
 
   let response = await fetch(url, config);
-  // Log response status for debugging
-  try { console.debug('[api] Response status', response.status, url); } catch (e) {}
 
-  // If 401 (Unauthorized), attempt to refresh token
-  if (response.status === 401) {
-    const refreshToken = getRefreshToken();
-    if (refreshToken) {
-      try {
-        const refreshResponse = await fetch(`${BASE_URL}/auth/refresh`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ refresh_token: refreshToken }),
-        });
-
-        if (refreshResponse.ok) {
-          const data = await refreshResponse.json();
-          localStorage.setItem("access_token", data.access_token);
-          localStorage.setItem("refresh_token", data.refresh_token);
-
-          // Retry the original request with the new token
-          headers["Authorization"] = `Bearer ${data.access_token}`;
-          response = await fetch(url, config);
-        } else {
-          // Refresh token expired or invalid, log out
-          clearAuth();
-          window.location.href = "/login";
-          return Promise.reject(new Error("Session expired"));
-        }
-      } catch (err) {
-        clearAuth();
-        window.location.href = "/login";
-        return Promise.reject(new Error("Session expired"));
-      }
-    } else {
+  // If 401 (Unauthorized), refresh once (shared with other requests) and retry
+  if (response.status === 401 && !isPublicAuth) {
+    const newToken = getRefreshToken() ? await refreshAccessToken() : null;
+    if (!newToken) {
       clearAuth();
       window.location.href = "/login";
       return Promise.reject(new Error("Session expired"));
     }
+    headers["Authorization"] = `Bearer ${newToken}`;
+    response = await fetch(url, config);
   }
 
   if (!response.ok) {
