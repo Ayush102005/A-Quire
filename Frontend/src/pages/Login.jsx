@@ -141,7 +141,7 @@ export default function Login() {
             Real-time struggle detection and Socratic AI guidance — designed to ensure no student falls behind silently.
           </p>
           <div className="flex flex-col gap-3">
-            {['Personalized AI Mentor for every student', 'Struggle detection with instant interventions', 'FERPA-compliant, on-device processing'].map((text, i) => (
+            {['Personalized AI Mentor for every student', 'Struggle detection with instant interventions', 'Optional, on-device gaze tracking'].map((text, i) => (
               <div key={i} className="flex items-center gap-3">
                 <div className="w-5 h-5 rounded-full bg-teal-500/20 border border-teal-500/40 flex items-center justify-center shrink-0">
                   <div className="w-2 h-2 rounded-full bg-teal-400" />
@@ -154,7 +154,7 @@ export default function Login() {
 
         <div className="flex items-center gap-2 relative z-10">
           <ShieldCheck className="w-4 h-4 text-teal-400" />
-          <p className="text-xs text-slate-500 font-medium">Webcam data is never stored or transmitted.</p>
+          <p className="text-xs text-slate-500 font-medium">Gaze video is never stored or transmitted.</p>
         </div>
       </div>
 

@@ -150,16 +150,16 @@ export default function Features() {
             <div className="md:w-2/3 grid sm:grid-cols-2 gap-8">
               <div className="bg-white p-8 rounded-xl border border-stone-200 shadow-sm hover:border-teal-200 transition-colors">
                 <FileText className="w-8 h-8 text-teal-700 mb-6" strokeWidth={1.5} />
-                <h3 className="text-xl font-medium mb-3">Syllabus Reports</h3>
+                <h3 className="text-xl font-medium mb-3">Struggle Reports</h3>
                 <p className="text-stone-600 text-sm leading-relaxed">
-                  Generate department-wide recommendations on curriculum effectiveness, highlighting macro trends in student comprehension.
+                  See which lessons and questions students struggle with most, using quiz results and struggle events.
                 </p>
               </div>
               <div className="bg-white p-8 rounded-xl border border-stone-200 shadow-sm hover:border-teal-200 transition-colors">
                 <LayoutDashboard className="w-8 h-8 text-teal-700 mb-6" strokeWidth={1.5} />
-                <h3 className="text-xl font-medium mb-3">LMS Integration</h3>
+                <h3 className="text-xl font-medium mb-3">Role-Based Access</h3>
                 <p className="text-stone-600 text-sm leading-relaxed">
-                  Plug-and-play compatibility with Canvas, Blackboard, and Moodle. Unified single sign-on (SSO) for administrative management.
+                  Separate student, instructor and admin accounts, with each user's role checked on the server.
                 </p>
               </div>
             </div>
@@ -225,16 +225,16 @@ export default function Features() {
                 <div className="w-16 h-16 bg-stone-800 rounded-2xl flex items-center justify-center mb-8 border border-stone-700">
                   <Lock className="w-8 h-8 text-teal-500" />
                 </div>
-                <h2 className="text-3xl font-semibold mb-6">Zero-Trust Architecture</h2>
+                <h2 className="text-3xl font-semibold mb-6">Privacy by Design</h2>
                 <p className="text-stone-400 leading-relaxed mb-6">
-                  Student data should never be a commodity. A-Quire utilizes local processing infrastructure to ensure total privacy.
+                  Student data should never be a commodity. Gaze tracking runs in the student's browser, so the gaze video never reaches our servers.
                 </p>
                 <ul className="space-y-4">
                   {[
-                    "No raw video sent to external servers",
-                    "FERPA and COPPA compliant by design",
-                    "Anonymized aggregate reporting for admins",
-                    "Strict data retention & deletion controls"
+                    "No gaze video sent to our servers",
+                    "Gaze tracking is optional and asks for permission",
+                    "Passwords stored only as secure hashes",
+                    "Role checks on protected requests"
                   ].map((item, i) => (
                     <li key={i} className="flex gap-3 items-start">
                       <CheckCircle2 className="w-5 h-5 text-teal-500 shrink-0 mt-0.5" />
@@ -248,7 +248,7 @@ export default function Features() {
                   <div className="space-y-6">
                     <div>
                       <div className="flex justify-between mb-2">
-                        <div className="text-xs text-stone-400 uppercase tracking-widest font-semibold">Local Compute</div>
+                        <div className="text-xs text-stone-400 uppercase tracking-widest font-semibold">Gaze Video Processed Locally</div>
                         <div className="text-xs text-teal-400 font-bold">100%</div>
                       </div>
                       <div className="h-2 w-full bg-stone-700 rounded-full overflow-hidden">
@@ -257,7 +257,7 @@ export default function Features() {
                     </div>
                     <div>
                       <div className="flex justify-between mb-2">
-                        <div className="text-xs text-stone-400 uppercase tracking-widest font-semibold">Cloud Video Storage</div>
+                        <div className="text-xs text-stone-400 uppercase tracking-widest font-semibold">Gaze Video Stored in Cloud</div>
                         <div className="text-xs text-stone-500 font-bold">0%</div>
                       </div>
                       <div className="h-2 w-full bg-stone-700 rounded-full overflow-hidden">
@@ -329,7 +329,6 @@ export default function Features() {
             <ul className="space-y-4 text-sm text-stone-600">
               <li><a href="/privacy" className="hover:text-teal-700 transition-colors">Privacy Policy</a></li>
               <li><a href="/terms" className="hover:text-teal-700 transition-colors">Terms of Service</a></li>
-              <li><a href="/ferpa" className="hover:text-teal-700 transition-colors">FERPA Compliance</a></li>
             </ul>
           </div>
         </div>
@@ -338,7 +337,7 @@ export default function Features() {
           <span>{`© ${new Date().getFullYear()} A-Quire EdTech. All rights reserved.`}</span>
           <div className="flex gap-6">
             <span className="flex items-center gap-1"><ShieldCheck className="w-4 h-4"/> Locally Processed</span>
-            <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/> FERPA Compliant</span>
+            <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/> No Gaze Video Stored</span>
           </div>
         </div>
       </footer>

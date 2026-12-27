@@ -97,9 +97,9 @@ export default function Home() {
             {/* Trust stats */}
             <div className="flex flex-wrap items-center justify-center gap-6 mb-16">
               {[
-                { icon: GraduationCap, text: '12,000+ Students' },
-                { icon: ShieldCheck, text: 'FERPA Compliant' },
-                { icon: Zap, text: '<200ms Response' },
+                { icon: GraduationCap, text: 'Hints in English, Hindi & Hinglish' },
+                { icon: ShieldCheck, text: 'On-Device Gaze Tracking' },
+                { icon: Zap, text: 'Automatic Struggle Detection' },
               ].map(({ icon: Icon, text }) => (
                 <div key={text} className="flex items-center gap-2 text-slate-400 text-sm font-medium">
                   <Icon className="w-4 h-4 text-teal-400" />
@@ -242,8 +242,8 @@ export default function Home() {
                   {[
                     'Identify cohort-wide struggle points across syllabus timelines',
                     'Comprehensive analytics to diagnose ineffective lecture material',
-                    'Seamless API integration into existing learning management systems',
-                    'On-device processing ensures strict FERPA compliance and privacy',
+                    'Quiz accuracy and struggle events for each lesson in one place',
+                    'Gaze video is processed on the student\'s device and never uploaded',
                   ].map((text, i) => (
                     <li key={i} className="flex gap-3.5">
                       <CheckCircle2 className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
@@ -318,36 +318,21 @@ export default function Home() {
             </div>
             <h2 className="text-4xl font-bold text-white mb-6">Privacy by Design</h2>
             <p className="text-slate-400 text-xl leading-relaxed mb-10">
-              All webcam data is{' '}
+              Gaze-tracking video is{' '}
               <span className="text-white font-semibold">processed locally on-device.</span>{' '}
-              No video recordings are ever stored or transmitted to our servers.
+              It is never stored or sent to our servers.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-6">
               {[
-                { icon: ShieldCheck, label: 'FERPA Compliant' },
+                { icon: ShieldCheck, label: 'Optional Gaze Tracking' },
                 { icon: Lock, label: 'On-Device Processing' },
-                { icon: CheckCircle2, label: 'No Video Storage' },
+                { icon: CheckCircle2, label: 'No Gaze Video Storage' },
               ].map(({ icon: Icon, label }) => (
                 <div key={label} className="flex items-center gap-2.5 bg-white/5 border border-white/10 px-5 py-2.5 rounded-full text-slate-300 text-sm font-medium">
                   <Icon className="w-4 h-4 text-teal-400" />
                   {label}
                 </div>
               ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── Testimonial ── */}
-        <section className="py-28 bg-white">
-          <div className="max-w-5xl mx-auto px-6 text-center">
-            <div className="text-5xl text-teal-200 mb-6 font-serif leading-none">"</div>
-            <blockquote className="text-2xl md:text-3xl font-medium text-stone-800 leading-relaxed mb-10 max-w-4xl mx-auto">
-              A-Quire bridges the educational gap between digital lectures and one-on-one tutoring. We've seen a measurable drop in syllabus abandonment since implementing their workflow.
-            </blockquote>
-            <div className="inline-flex flex-col items-center gap-1">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center text-white font-bold mb-2">EV</div>
-              <span className="font-bold text-stone-900">Dr. Eleanor Vance</span>
-              <span className="text-stone-500 text-sm">Dean of Digital Learning, State University</span>
             </div>
           </div>
         </section>
@@ -391,7 +376,7 @@ export default function Home() {
           {[
             { title: 'Product', links: [['Features', '/features'], ['How it Works', '#how-it-works'], ['Security', '#'], ['Pricing', '#']] },
             { title: 'Company', links: [['About Us', '#'], ['Careers', '#'], ['Contact Sales', '#']] },
-            { title: 'Legal', links: [['Privacy Policy', '#'], ['Terms of Service', '#'], ['FERPA Compliance', '#']] },
+            { title: 'Legal', links: [['Privacy Policy', '#'], ['Terms of Service', '#']] },
           ].map(({ title, links }) => (
             <div key={title}>
               <h4 className="font-bold text-white mb-5 text-sm">{title}</h4>
@@ -408,7 +393,7 @@ export default function Home() {
           <span>© {new Date().getFullYear()} A-Quire EdTech. All rights reserved.</span>
           <div className="flex gap-5">
             <span className="flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-teal-500" /> Locally Processed</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-teal-500" /> FERPA Compliant</span>
+            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-teal-500" /> No Gaze Video Stored</span>
           </div>
         </div>
       </footer>

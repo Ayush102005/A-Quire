@@ -448,7 +448,7 @@ export default function SignUp() {
           {/* Privacy note */}
           <div className="mt-8 pt-6 border-t border-stone-200">
             <p className="text-xs text-stone-400 text-center leading-relaxed">
-              🔒 Your data is encrypted and never sold. We comply with FERPA and GDPR standards.
+              🔒 Your data is sent over an encrypted connection and is never sold.
             </p>
           </div>
         </div>

@@ -495,7 +495,7 @@ export default function SettingsPage() {
 
     privacy_inst: (
       <SectionCard title="Privacy" desc="Manage data usage and security for your account and courses" saveState={privacyInstSave} onSave={savePrivacyInst} saving={privacyInstSaving}>
-        <InfoBox>Your data and course materials are never sold. Video analytics are processed anonymously. All data is encrypted in transit and at rest.</InfoBox>
+        <InfoBox>Your data and course materials are never sold. Data is encrypted in transit.</InfoBox>
         <div className="space-y-4">
           <Toggle checked={privacyInst.aggregated_attention_insights_enabled} onChange={v => setPrivacyInst(p => ({ ...p, aggregated_attention_insights_enabled: v }))} label="Aggregated Attention Insights" desc="Allow platform to generate anonymous insights across your courses" />
           <Toggle checked={privacyInst.individual_attention_with_consent_enabled} onChange={v => setPrivacyInst(p => ({ ...p, individual_attention_with_consent_enabled: v }))} label="Individual Attention Analytics" desc="View student-level attention analytics (requires student consent)" />
@@ -505,7 +505,7 @@ export default function SettingsPage() {
 
     privacy: (
       <SectionCard title="Privacy" desc="Control how your data is used and shared" saveState={privacySave} onSave={savePrivacy}>
-        <InfoBox>Your data is never sold. Webcam footage is processed locally and never stored. All data is encrypted in transit and at rest.</InfoBox>
+        <InfoBox>Your data is never sold. Gaze video is processed locally and never stored. Data is encrypted in transit.</InfoBox>
         <div className="space-y-4">
           <Toggle checked={privacy.sessionHistory} onChange={v => setPrivacy(p => ({ ...p, sessionHistory: v }))} label="Store session history"       desc="Allows your AI mentor to reference past sessions for personalisation" />
           <Toggle checked={privacy.shareProgress}  onChange={v => setPrivacy(p => ({ ...p, shareProgress: v }))}  label="Share progress with instructor" desc="Instructors can view your lesson progress and weak areas" />
