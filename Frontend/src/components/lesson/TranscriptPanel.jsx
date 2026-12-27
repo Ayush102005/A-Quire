@@ -87,7 +87,7 @@ export default function TranscriptPanel({ segments, currentTime, onSeek, lang = 
                 onClick={() => onSeek(seg.start)}
                 className={`w-full text-left flex gap-3 px-3 py-2.5 rounded-xl transition-all group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
                   isActive
-                    ? 'bg-indigo-50 border border-indigo-100 shadow-sm'
+                    ? 'bg-indigo-50 border border-indigo-100 shadow-sm dark:bg-indigo-500/20 dark:border-indigo-400/40'
                     : 'hover:bg-surface-soft border border-transparent'
                 }`}
                 aria-current={isActive ? 'true' : undefined}

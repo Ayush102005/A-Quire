@@ -81,6 +81,9 @@ export default function LessonPlayer() {
   // silently prevents struggleEventIdRef from ever being set.
   const [struggleEvent, setStruggleEvent] = useState(null);
   const [showOverlay, setShowOverlay] = useState(false);
+  // Id of the struggle event whose basic hint was already requested
+  // automatically, so "I need a hint" can reveal it instead of asking twice.
+  const autoHintEventIdRef = useRef(null);
   const [mentorOpen, setMentorOpen] = useState(true);
   const [hints, setHints] = useState([]);
   const [hintLoading, setHintLoading] = useState(false);
@@ -440,8 +443,8 @@ export default function LessonPlayer() {
               setStruggleEventId(msg.event_id);
               struggleEventIdRef.current = msg.event_id;
             }
-            setShowOverlay(false);
-            setMentorOpen(true);
+            // The pop-up stays open until the student picks an option; the
+            // hint is ready in the mentor panel behind it.
             // Once we get the hint from WebSocket, pause the video!
             pauseVideo();
           }
@@ -628,7 +631,12 @@ export default function LessonPlayer() {
             setFocusDrawerType('mentor');
           }
           // Automatically generate the hint in the background
-          handleGetHintRef.current?.('basic');
+          const eventId = result.event_id;
+          autoHintEventIdRef.current = eventId;
+          Promise.resolve(handleGetHintRef.current?.('basic')).then((ok) => {
+            // Let the student ask again if the automatic hint failed.
+            if (!ok && autoHintEventIdRef.current === eventId) autoHintEventIdRef.current = null;
+          });
         }
       } else if (isManual) {
         // Manual trigger always opens mentor even without a detected event
@@ -646,6 +654,20 @@ export default function LessonPlayer() {
   };
 
   // ── Hint fetching (stored in ref) ───────────────────────────────────
+  // The arriving hint pauses the video, so continuing has to start it again.
+  const resumeVideo = () => {
+    if (!videoRef.current) return;
+    try {
+      if (typeof videoRef.current.playVideo === 'function') {
+        videoRef.current.playVideo();
+      } else if (typeof videoRef.current.play === 'function') {
+        videoRef.current.play();
+      }
+    } catch (err) {
+      console.warn('Could not resume the video:', err);
+    }
+  };
+
   const handleMentorUnderstood = () => {
     setShowOverlay(false);
     setFocusDrawerType(null);
@@ -653,17 +675,7 @@ export default function LessonPlayer() {
       setActiveTab('transcript');
     }
     setMentorOpen(false);
-    if (videoRef.current) {
-      try {
-        if (typeof videoRef.current.playVideo === 'function') {
-          videoRef.current.playVideo();
-        } else if (typeof videoRef.current.play === 'function') {
-          videoRef.current.play();
-        }
-      } catch (err) {
-        console.warn('Could not auto-resume video on understood:', err);
-      }
-    }
+    resumeVideo();
   };
 
   handleGetHintRef.current = async (level = 'basic', customMsg = null, languageOverride = null) => {
@@ -722,6 +734,7 @@ export default function LessonPlayer() {
         });
         // Once we get the hint from the API, pause the video!
         pauseVideo();
+        return true;
       }
     } catch (_) { /* silent */ } finally {
       setHintLoading(false);
@@ -797,6 +810,10 @@ export default function LessonPlayer() {
   // struggleEvent already carries event_type (from the /struggle/monitor
   // response's determine_event_type()) — it was just never read.
   const struggleReasonText = getStruggleReasonText(struggleEvent?.event_type);
+
+  // 'mentor' is a tab only on phones. Wider screens show the mentor in its own
+  // panel, so the tabs there keep showing the transcript instead of going blank.
+  const tabsPanel = activeTab === 'mentor' ? 'transcript' : activeTab;
 
   const displayLesson = {
     course: lesson?.course_title || lesson?.course || '',
@@ -1219,15 +1236,19 @@ export default function LessonPlayer() {
           lessonTitle={displayLesson.title}
           severity={getInterventionSeverity(struggleEvent)}
           reasonText={struggleReasonText}
-          onResume={() => setShowOverlay(false)}
-          onHint={() => { setShowOverlay(false); setMentorOpen(true); handleGetHintRef.current?.('basic'); }}
+          onResume={() => { setShowOverlay(false); resumeVideo(); }}
+          onHint={() => {
+            setShowOverlay(false);
+            setMentorOpen(true);
+            const autoHintRequested = autoHintEventIdRef.current !== null
+              && autoHintEventIdRef.current === struggleEventIdRef.current;
+            if (!autoHintRequested) handleGetHintRef.current?.('basic');
+          }}
           onExplain={() => { setShowOverlay(false); setMentorOpen(true); handleGetHintRef.current?.('example'); }}
           onHinglish={() => { setShowOverlay(false); setMentorOpen(true); handleGetHintRef.current?.('detailed', null, 'hinglish'); }}
           onReplay={() => {
             setShowOverlay(false);
-            const seekTo = Math.max(0, currentTimeRef.current - 30);
-            if (videoRef.current?.seekTo) videoRef.current.seekTo(seekTo);
-            else if (videoRef.current) videoRef.current.currentTime = seekTo;
+            handleReplay30s();
           }}
           onExpand={() => setMentorOpen(true)}
         />
@@ -1296,22 +1317,22 @@ export default function LessonPlayer() {
 
           {/* Learning Tabs — hidden in focus mode */}
           {!isFocusMode && (
-          <section className="learning-tabs hidden sm:flex flex-col tabs-container">
+          <section className={`learning-tabs hidden sm:flex flex-col tabs-container ${tabsPanel === 'transcript' ? 'learning-tabs--transcript' : ''}`}>
             <div className="learning-tabs__header">
               <button 
-                className={`learning-tab__button ${activeTab === 'transcript' ? 'learning-tab__button--active' : ''}`}
+                className={`learning-tab__button ${tabsPanel === 'transcript' ? 'learning-tab__button--active' : ''}`}
                 onClick={() => setActiveTab('transcript')}
               >
                 Transcript
               </button>
               <button 
-                className={`learning-tab__button ${activeTab === 'notes' ? 'learning-tab__button--active' : ''}`}
+                className={`learning-tab__button ${tabsPanel === 'notes' ? 'learning-tab__button--active' : ''}`}
                 onClick={() => setActiveTab('notes')}
               >
                 Notes
               </button>
               <button 
-                className={`learning-tab__button ${activeTab === 'resources' ? 'learning-tab__button--active' : ''}`}
+                className={`learning-tab__button ${tabsPanel === 'resources' ? 'learning-tab__button--active' : ''}`}
                 onClick={() => setActiveTab('resources')}
               >
                 Resources
@@ -1319,7 +1340,7 @@ export default function LessonPlayer() {
             </div>
             
             <div className="learning-tabs__content p-4 h-[400px] active-content">
-              {activeTab === 'transcript' && (
+              {tabsPanel === 'transcript' && (
                 <div className="h-full relative overflow-hidden flex flex-col transcript-container" id="transcript-panel">
                   <TranscriptPanel 
                     segments={transcriptItems} 
@@ -1331,10 +1352,10 @@ export default function LessonPlayer() {
                   />
                 </div>
               )}
-              {activeTab === 'notes' && (
+              {tabsPanel === 'notes' && (
                 <PersonalNotesPanel lessonId={lessonId} className="p-2" />
               )}
-              {activeTab === 'resources' && (
+              {tabsPanel === 'resources' && (
                 <StudyMaterialPanel
                   lessonId={lessonId}
                   pdfFilename={lesson?.pdf_filename}
@@ -1349,7 +1370,7 @@ export default function LessonPlayer() {
 
           {/* Mobile Tab Content — hidden in focus mode */}
           {!isFocusMode && (
-          <section className="learning-tabs flex sm:hidden flex-col mt-4 tabs-container">
+          <section className={`learning-tabs flex sm:hidden flex-col mt-4 tabs-container ${activeTab === 'transcript' ? 'learning-tabs--transcript' : ''}`}>
             <div className="learning-tabs__content p-4 h-[400px] active-content">
               {activeTab === 'transcript' && (
                 <div className="h-full relative overflow-hidden flex flex-col transcript-container" id="transcript-panel">

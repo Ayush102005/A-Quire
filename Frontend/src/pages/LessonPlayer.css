@@ -186,6 +186,11 @@
   max-height: 600px;
 }
 
+/* A fixed height makes the transcript list itself scroll, so it can follow the video. */
+.learning-tabs--transcript {
+  height: 600px;
+}
+
 .learning-tabs__header {
   display: flex;
   border-bottom: 1px solid var(--border);
